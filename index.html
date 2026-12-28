@@ -416,7 +416,7 @@ let mode='home',elapsed=0,distance=-10.5,lateral=0,angle=1.62,x=99,z=-9,place=6,
 try{bestTime=+localStorage.chennaiLapTime||Infinity}catch{}
 const song=document.createElement('audio')
 song.preload='auto';song.loop=false;song.onended=()=>{if(mode==="run"&&wanted){song.currentTime=skip.hidden?0:3.72;startMusic()}};song.playsInline=true;song.setAttribute('playsinline','');song.hidden=true;document.body.append(song)
-song.src='./race-music.mp3?v=first'
+song.src='./race-music.mp3?v=22840'
 song.volume=.83
 let wanted=true,started=false,voice=null,serial=0,nextMeme=0,passed=false,lastRank=6,stable=0,passAt=-10
 let lastCount=-1,countStamp=0,activeCall=null
@@ -489,7 +489,7 @@ $('pad').addEventListener('click',()=>{if(wanted&&song.paused&&mode==='run')star
 $('hud').append(mute)
 const skip=document.createElement('button')
 skip.style=mute.style.cssText;skip.style.top='122px';skip.textContent='Next ▶'
-skip.onclick=()=>{if(wait<=-.72&&song.readyState)song.currentTime=[31.30,54.51,80.51].find(t=>t>song.currentTime+.25)||3.72}
+skip.onclick=()=>{if(wait<=-.72&&song.readyState)song.currentTime=[39.10,62.31,88.31].find(t=>t>song.currentTime+.25)||3.72}
 $('hud').append(skip)
 const turbo=document.createElement('button');turbo.id='turbo';turbo.textContent='BOOST';turbo.title='Hold to boost (Shift)'
 $('pad').insertBefore(turbo,$('brake'))
