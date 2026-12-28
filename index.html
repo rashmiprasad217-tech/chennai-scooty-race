@@ -415,13 +415,50 @@ scene.add(g);return {g,c,side:[-2.25,2.25,-1.3,1.3,0][i],d:[-7,-7,-3.7,-3.7,0][i
 let mode='home',elapsed=0,distance=-10.5,lateral=0,angle=1.62,x=99,z=-9,place=6,lap=1,clock=0,wait=3,bestTime=Infinity,muted=false
 try{bestTime=+localStorage.chennaiLapTime||Infinity}catch{}
 const song=document.createElement('audio')
-song.preload='auto';song.loop=true;song.playsInline=true;song.setAttribute('playsinline','');song.hidden=true;document.body.append(song)
-song.src='./race-music.mp3'
+song.preload='auto';song.loop=false;song.onended=()=>{if(mode==="run"&&wanted){song.currentTime=skip.hidden?0:3.72;startMusic()}};song.playsInline=true;song.setAttribute('playsinline','');song.hidden=true;document.body.append(song)
+song.src='./race-music.mp3?v=first'
 song.volume=.83
 let wanted=true,started=false,voice=null,serial=0,nextMeme=0,passed=false,lastRank=6,stable=0,passAt=-10
+let lastCount=-1,countStamp=0,activeCall=null
+const history=[]
+function lineFor(ids){
+ let id=ids.find(n=>!history.includes(n))
+ if(id===undefined)id=ids.slice().sort((a,b)=>history.indexOf(a)-history.indexOf(b))[0]
+ history.push(id);if(history.length>6)history.shift()
+ return id
+}
+function callCount(n){
+ if(lastCount===n)return
+ lastCount=n
+ const synth=window.speechSynthesis
+ if(fx&&fx.state==='running'){
+ let osc=fx.createOscillator(),g=fx.createGain(),t=fx.currentTime
+ osc.frequency.value=n?640:1080;g.gain.setValueAtTime(.052,t);g.gain.exponentialRampToValueAtTime(.0001,t+.11)
+ osc.connect(g);g.connect(fx.destination);osc.start(t);osc.stop(t+.12)
+ }
+ if(!synth||!window.SpeechSynthesisUtterance)return
+ try{
+ if(activeCall)synth.cancel()
+ let u=new SpeechSynthesisUtterance(['Go!','One','Two','Three'][n])
+ u.lang='en-IN';u.rate=1.15
+ let voices=synth.getVoices().filter(v=>/^en/i.test(v.lang))
+ let voice=voices.find(v=>v.localService&&v.lang==='en-IN')||voices.find(v=>v.localService)||voices[0]
+ if(voice){u.voice=voice;u.lang=voice.lang}
+ activeCall=u;synth.speak(u)
+ }catch{}
+}
+function countdown(){
+ if(wait<=-.72)return
+ let t=performance.now()
+ wait-=(t-countStamp)/1000;countStamp=t
+ callCount(Math.max(0,Math.ceil(wait)))
+ if(wait<=-.72&&wanted){if(!skip.hidden&&song.currentTime<3.72&&song.readyState)song.currentTime=3.72;if(song.paused)startMusic()}
+}
+window.speechSynthesis?.getVoices()
+
 function musicStatus(){mute.textContent=!wanted?'♫ OFF':started&&!song.paused?'♫ ON':'▶ Music'}
 function startMusic(){
- if(!wanted||!song.src)return
+ if(!wanted||!song.src||(skip.hidden&&wait>-.72))return
  if(song.error)song.load()
  song.muted=false
  try{song.play()?.catch(()=>{started=false;musicStatus()})}catch{started=false;musicStatus()}
@@ -431,7 +468,7 @@ function react(i){
  stopVoice()
  const ticket=serial,clip=clips[i]
  if(!clip)return
- const [from,len]=({10:[.13,1.27],3:[.08,1.78],14:[0,1.37],9:[0,1.33],7:[0,1.11],1:[0,1.05]})[i]||[0,1.55]
+ const [from,len]=({10:[.13,1.27],3:[.08,1.78],14:[0,1.37],9:[0,1.33],7:[0,1.11],1:[0,1.05],11:[.02,1.6],12:[0,1.66],17:[0,1.61],18:[0,1.59],0:[0,1.8],8:[0,1.8]})[i]||[0,1.55]
  if(!fx||fx.state!=='running'){say(i);return}
  const src=clip.src
  fetch(src).then(res=>res.arrayBuffer()).then(data=>fx.decodeAudioData(data)).then(buffer=>{
@@ -452,7 +489,7 @@ $('pad').addEventListener('click',()=>{if(wanted&&song.paused&&mode==='run')star
 $('hud').append(mute)
 const skip=document.createElement('button')
 skip.style=mute.style.cssText;skip.style.top='122px';skip.textContent='Next ▶'
-skip.onclick=()=>{if(song.readyState)song.currentTime=[23.21,49.21,76.22].find(t=>t>song.currentTime+.25)||0}
+skip.onclick=()=>{if(wait<=-.72&&song.readyState)song.currentTime=[31.30,54.51,80.51].find(t=>t>song.currentTime+.25)||3.72}
 $('hud').append(skip)
 const turbo=document.createElement('button');turbo.id='turbo';turbo.textContent='BOOST';turbo.title='Hold to boost (Shift)'
 $('pad').insertBefore(turbo,$('brake'))
@@ -479,21 +516,21 @@ $('shareRace').onclick=async()=>{
  try{if(navigator.share)await navigator.share({title:'Chennai Scooty Race',text:'Can you beat my race time?',url})
  else{await navigator.clipboard.writeText(url);$('copyNote').textContent='Game link copied!'}}catch(e){if(e.name!=='AbortError')prompt('Copy this game link',url)}
 }
-$('go').onclick=startRace;function startRace(){$('menu').classList.remove('welcome');if(mode==='done'){distance=-10.5;lateral=0;elapsed=clock=speed=immune=talk=0;pending=null;crashTime=-9;wait=3;lap=1;place=6;chase=1.621;rivals.forEach(q=>{q.d=[-7,-7,-3.7,-3.7,0][q.i];q.v=0});stopVoice();nextMeme=0;passed=false;stable=0;lastRank=6;passAt=-10;if(song.src)song.currentTime=0}unlockFX();startMusic();mode='run';board(true);map.classList.remove('big')}
-function pauseRace(){if(mode!=='run')return;mode='paused';board(false);keys={};song.pause();stopVoice();$('titleText').textContent='PAUSED';$('go').textContent='RESUME ▶'}
+$('go').onclick=startRace;function startRace(){$('menu').classList.remove('welcome');if(mode==='done'){distance=-10.5;lateral=0;elapsed=clock=speed=immune=talk=0;pending=null;crashTime=-9;wait=3;lap=1;place=6;chase=1.621;rivals.forEach(q=>{q.d=[-7,-7,-3.7,-3.7,0][q.i];q.v=0});stopVoice();nextMeme=0;passed=false;stable=0;lastRank=6;passAt=-10;if(song.src)song.currentTime=0}unlockFX();countStamp=performance.now();if(wait>0){lastCount=-1;callCount(Math.ceil(wait))}startMusic();mode='run';board(true);map.classList.remove('big')}
+function pauseRace(){if(mode!=='run')return;mode='paused';if(activeCall)window.speechSynthesis?.cancel();board(false);keys={};song.pause();stopVoice();$('titleText').textContent='PAUSED';$('go').textContent='RESUME ▶'}
 $('pause').onclick=pauseRace;onblur=pauseRace
 onkeydown=e=>{keys[e.code]=true;if(e.repeat)return;if(e.code==='Escape'||e.code==='KeyP')mode==='run'?pauseRace():$('go').click();if(e.code==='Enter'&&mode!=='run')$('go').click()}
 map.onclick=()=>map.classList.toggle('big')
 function finishRace(){
-mode='done';board(false);song.pause();react(place===1?7:place<=3?1:3)
+mode='done';board(false);song.pause();react(lineFor(place===1?[7]:place<=3?[1,11]:[3,9]))
 bestTime=Math.min(clock,bestTime);try{localStorage.chennaiLapTime=bestTime}catch{}
 $('titleText').textContent=place===1?'WINNER!':'FINISH!'
 $('mission').textContent='Position '+place+'/6  •  '+fmt(clock)+'  •  Best '+fmt(bestTime)
 $('go').textContent='RACE AGAIN';$('tip').textContent='Chennai GP • 3 laps complete'}
 function bend(d){let diff=pose(d+12).a-pose(d).a;return Math.atan2(Math.sin(diff),Math.cos(diff))}
-function bump(dir,wall=false){if(immune>0)return;immune=1.3;crashTime=elapsed;force=.75;kick=dir;impact(.8);speed*=.33;pending=elapsed>=nextMeme?(wall?9:pick('hit',[14,18])):null}
+function bump(dir,wall=false){if(immune>0)return;immune=1.3;crashTime=elapsed;force=.75;kick=dir;impact(.8);speed*=.33;pending=elapsed>=nextMeme?(wall?[9,3,0]:[18,14,19,8]):null}
 function step(dt,steer,brake){
-elapsed+=dt;wait-=dt;talk-=dt;immune-=dt
+elapsed+=dt;countdown();talk-=dt;immune-=dt
 counter.textContent=wait>0?Math.ceil(wait):wait>-.7?'GO!':''
 if(wait>0)return
 clock+=dt
@@ -512,8 +549,9 @@ if(Math.abs(q.d-distance)<1.92&&Math.abs(side-lateral)<1.13&&immune<=0){let dir=
 }
 let rank=1+rivals.filter(q=>q.d>distance).length,round=Math.min(laps,1+Math.floor(Math.max(0,distance)/length))
 if(rank!==lastRank){passAt=rank<lastRank?elapsed:-10;stable=0;lastRank=rank}else stable+=dt
-if(pending&&elapsed-crashTime>.38){if(elapsed>=nextMeme){react(pending);nextMeme=elapsed+13}pending=null}
-else if(!passed&&!pending&&elapsed>=nextMeme&&rank<6&&stable>.45&&elapsed-passAt<1.6&&clock>1&&immune<=0){react(10);passed=true;nextMeme=elapsed+13}
+if(pending&&elapsed-crashTime>.38){if(elapsed>=nextMeme){react(lineFor(pending));nextMeme=elapsed+10}pending=null}
+else if(!pending&&elapsed>=nextMeme&&rank<6&&stable>.45&&elapsed-passAt<1.6&&clock>1&&immune<=0){react(lineFor([10,1,12]));nextMeme=elapsed+10}
+else if(round===laps&&lap<laps&&elapsed>=nextMeme){react(lineFor([17]));nextMeme=elapsed+10}
 place=rank;lap=round
 if(distance>=total)finishRace()
 }
@@ -528,7 +566,7 @@ let lastTick=performance.now()
 function tick(now){
 let dt=Math.min(.09,(now-lastTick)/1000);lastTick=now
 let brake=keys.ArrowDown||keys.KeyS,steer=+(!!(keys.ArrowRight||keys.KeyD))-(!!(keys.ArrowLeft||keys.KeyA))
-if(mode==='run')step(dt,steer,brake)
+if(mode==='run')step(dt,steer,brake);skip.disabled=wait>-.72
 if(!song.paused)song.volume+=((voice||playing&&!playing.paused?.50:.83)-song.volume)*Math.min(1,dt*10)
 let p=pose(distance,lateral);x=p.x;z=p.z;angle=p.a
 bike.position.set(x,.12,z);bike.rotation.y=-angle-steer*.14
