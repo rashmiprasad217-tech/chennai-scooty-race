@@ -516,16 +516,57 @@ $('shareRace').onclick=async()=>{
  try{if(navigator.share)await navigator.share({title:'Chennai Scooty Race',text:'Can you beat my race time?',url})
  else{await navigator.clipboard.writeText(url);$('copyNote').textContent='Game link copied!'}}catch(e){if(e.name!=='AbortError')prompt('Copy this game link',url)}
 }
-$('go').onclick=startRace;function startRace(){$('menu').classList.remove('welcome');if(mode==='done'){distance=-10.5;lateral=0;elapsed=clock=speed=immune=talk=0;pending=null;crashTime=-9;wait=3;lap=1;place=6;chase=1.621;rivals.forEach(q=>{q.d=[-7,-7,-3.7,-3.7,0][q.i];q.v=0});stopVoice();nextMeme=0;passed=false;stable=0;lastRank=6;passAt=-10;if(song.src)song.currentTime=0}unlockFX();countStamp=performance.now();if(wait>0){lastCount=-1;callCount(Math.ceil(wait))}startMusic();mode='run';board(true);map.classList.remove('big')}
+$('go').onclick=startRace;function startRace(){clearWin();$('menu').classList.remove('welcome');if(mode==='done'){distance=-10.5;lateral=0;elapsed=clock=speed=immune=talk=0;pending=null;crashTime=-9;wait=3;lap=1;place=6;chase=1.621;rivals.forEach(q=>{q.d=[-7,-7,-3.7,-3.7,0][q.i];q.v=0});stopVoice();nextMeme=0;passed=false;stable=0;lastRank=6;passAt=-10;if(song.src)song.currentTime=0}unlockFX();countStamp=performance.now();if(wait>0){lastCount=-1;callCount(Math.ceil(wait))}startMusic();mode='run';board(true);map.classList.remove('big')}
 function pauseRace(){if(mode!=='run')return;mode='paused';if(activeCall)window.speechSynthesis?.cancel();board(false);keys={};song.pause();stopVoice();$('titleText').textContent='PAUSED';$('go').textContent='RESUME ▶'}
 $('pause').onclick=pauseRace;onblur=pauseRace
 onkeydown=e=>{keys[e.code]=true;if(e.repeat)return;if(e.code==='Escape'||e.code==='KeyP')mode==='run'?pauseRace():$('go').click();if(e.code==='Enter'&&mode!=='run')$('go').click()}
 map.onclick=()=>map.classList.toggle('big')
+const ordinal=n=>n+(['','st','nd','rd'][n]||'th');let clearWin=()=>{}
+function winShow(){
+ clearWin()
+ const layer=document.createElement('canvas'),c=layer.getContext('2d')
+ layer.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5'
+ document.body.append(layer)
+ const ratio=Math.min(devicePixelRatio,2),w=innerWidth,h=innerHeight
+ layer.width=w*ratio;layer.height=h*ratio;c.scale(ratio,ratio)
+ const start=performance.now(),particles=[],sources=[],bursts=[[0,.74,.26,'#ffd151'],[.53,.51,.42,'#48ffe6'],[1.22,.83,.44,'#ff598e'],[1.64,.6,.18,'#ffe582'],[2.04,.32,.52,'#ff974d']]
+ let frameId
+ clearWin=()=>{cancelAnimationFrame(frameId);layer.remove();for(const node of sources)node.stop();clearWin=()=>{}}
+ function pop(t){
+ if(!fx||fx.state!=='running')return
+ const rate=fx.sampleRate,b=fx.createBuffer(1,Math.ceil(rate*.63),rate),out=b.getChannelData(0)
+ let low=0,crackle=0
+ for(let j=0;j<out.length;j++){
+ let a=j/rate,n=Math.random()*2-1;low+=.12*(n-low)
+ if(a>.07&&Math.random()<24/rate)crackle=.24*Math.exp(-a*3)
+ crackle*=Math.exp(-750/rate)
+ out[j]=(t<1.2?.43:.78)*((.35*n*Math.exp(-110*a)+low*1.6*Math.exp(-12*a)+.23*Math.sin(6.28*(91*a+1.2*(1-Math.exp(-50*a))))*Math.exp(-18*a))+n*crackle)
+ }
+ let src=fx.createBufferSource();src.buffer=b;src.connect(fx.destination);src.start();sources.push(src)
+ }
+ function animate(now){
+ const t=(now-start)/1000;c.clearRect(0,0,w,h);c.globalCompositeOperation='lighter'
+ while(bursts.length&&t>=bursts[0][0]){
+ let [at,x,y,color]=bursts.shift();pop(at)
+ for(let j=0;j<58;j++){
+ let a=j*2.4,v=Math.min(w,h)*(.09+Math.random()*.24)
+ particles.push({x:x*w,y:y*h,vx:v*Math.cos(a),vy:v*Math.sin(a),at,life:.65+Math.random()*.62,color:j%4?color:'#fffacf'})
+ }}
+ for(let p of particles){
+ let age=t-p.at;if(age>=p.life)continue
+ let point=u=>[p.x+p.vx*(1-Math.exp(-1.6*u))*.625,p.y+p.vy*(1-Math.exp(-1.6*u))*.625+85*u*u]
+ c.globalAlpha=(1-age/p.life)**1.15;c.shadowBlur=6;c.shadowColor=c.strokeStyle=p.color;c.lineWidth=2;c.lineCap='round';c.beginPath();c.moveTo(...point(Math.max(0,age-.055)));c.lineTo(...point(age));c.stroke()
+ }
+ if(t<3.4)frameId=requestAnimationFrame(animate);else clearWin()
+ }
+ frameId=requestAnimationFrame(animate)
+}
+
 function finishRace(){
-mode='done';board(false);song.pause();react(lineFor(place===1?[7]:place<=3?[1,11]:[3,4]))
+mode='done';board(false);song.pause();if(place===1)winShow();react(lineFor(place===1?[7]:place<=3?[1,11]:[3,4]))
 bestTime=Math.min(clock,bestTime);try{localStorage.chennaiLapTime=bestTime}catch{}
-$('titleText').textContent=place===1?'WINNER!':'FINISH!'
-$('mission').textContent='Position '+place+'/6  •  '+fmt(clock)+'  •  Best '+fmt(bestTime)
+$('titleText').innerHTML=(place===1?'WINNER!':'FINISH!')+'<span style="font-size:.72em;margin-top:.24em">Rank '+ordinal(place)+' / 6</span>'
+$('mission').textContent='Time '+fmt(clock)+'  •  Best '+fmt(bestTime)
 $('go').textContent='RACE AGAIN';$('tip').textContent='Chennai GP • 3 laps complete'}
 function bend(d){let diff=pose(d+12).a-pose(d).a;return Math.atan2(Math.sin(diff),Math.cos(diff))}
 function bump(dir,wall=false){if(immune>0)return;immune=1.3;crashTime=elapsed;force=.75;kick=dir;impact(.8);speed*=.33;pending=elapsed>=nextMeme?(wall?[17,3,0]:[18,14,19,8]):null}
@@ -547,7 +588,7 @@ q.v=Math.min(q.v+dt*(5.5+q.i*.25),target,21/(1+u*.45));q.d+=dt*q.v
 let side=q.side+Math.sin(q.d*.038+q.i)*.43
 if(Math.abs(q.d-distance)<1.92&&Math.abs(side-lateral)<1.13&&immune<=0){let dir=side>lateral?-1:1;bump(dir);lateral=THREE.MathUtils.clamp(lateral+dir*.7,-3,3)}
 }
-let rank=1+rivals.filter(q=>q.d>distance).length,round=Math.min(laps,1+Math.floor(Math.max(0,distance)/length))
+let rank=1+rivals.filter(q=>distance>=total?q.d-q.v*(distance-total)/Math.max(speed,.001)>total:q.d>distance).length,round=Math.min(laps,1+Math.floor(Math.max(0,distance)/length))
 if(rank!==lastRank){passAt=rank<lastRank?elapsed:-10;stable=0;lastRank=rank}else stable+=dt
 if(pending&&elapsed-crashTime>.38){if(elapsed>=nextMeme){react(lineFor(pending));nextMeme=elapsed+10}pending=null}
 else if(!pending&&elapsed>=nextMeme&&rank<6&&stable>.45&&elapsed-passAt<1.6&&clock>1&&immune<=0){react(lineFor([10,1,12]));nextMeme=elapsed+10}
@@ -572,7 +613,7 @@ bike.position.set(x,.12,z);bike.rotation.y=-angle-steer*.14
 scarf.rotation.y=.3+.18*Math.sin(now*.007)
 for(let q of rivals){let a=pose(q.d,q.side+Math.sin(q.d*.038+q.i)*.43);q.g.position.set(a.x,.12,a.z);q.g.rotation.y=-a.a;q.g.children[0].rotation.z=-bend(q.d)*.18}
 updateView(dt,now,steer+bend(distance)*.8)
-$('stats').textContent='POS '+place+'/6  •  LAP '+lap+'/3   •   '+fmt(clock)
+$('stats').textContent='Rank '+ordinal(place)+'/6  •  LAP '+lap+'/3   •   '+fmt(clock)
 $('motion').innerHTML='<b style="font-size:22px">'+Math.round(speed*3.6)+'</b> km/h'
 $('cap').style.display='none'
 let u=elapsed-crashTime,shake=force*Math.max(0,1-u/.68)**2
